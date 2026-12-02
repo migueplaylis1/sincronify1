@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crear cuenta | Syncronify</title>
+  <style>
+    :root { --bg:#000; --panel:#111; --green:#1db954; --text:#fff; --muted:#9a9a9a; --red:#e35d5d; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .card { width:100%; max-width:400px; background:var(--panel); border:1px solid #242424; border-radius:12px; padding:28px; }
+    .brand { color:var(--green); font-weight:800; font-size:22px; margin-bottom:6px; }
+    h1 { margin:0 0 20px; font-size:28px; }
+    label { display:block; font-size:14px; color:var(--muted); margin:14px 0 6px; }
+    input { width:100%; background:#0e0e0e; color:#fff; border:1px solid #333; border-radius:8px; padding:11px 12px; font-size:15px; }
+    input:focus { outline:none; border-color:var(--green); }
+    button { width:100%; margin-top:22px; padding:12px; border:0; border-radius:999px; background:var(--green); color:#000; font-weight:700; font-size:15px; cursor:pointer; }
+    button:disabled { background:#333; color:#777; cursor:not-allowed; }
+    .msg { margin-top:14px; font-size:14px; min-height:18px; }
+    .msg.err { color:var(--red); }
+    .msg.ok { color:var(--green); }
+    .foot { text-align:center; margin-top:18px; color:var(--muted); font-size:14px; }
+    a { color:var(--green); }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">Syncronify</div>
+    <h1>Crear cuenta</h1>
+    <form id="form" novalidate>
+      <label for="name">Nombre</label>
+      <input id="name" name="name" autocomplete="name" maxlength="120" required>
+
+      <label for="email">Correo</label>
+      <input id="email" name="email" type="email" autocomplete="email" required>
+
+      <label for="password">Contraseña (mínimo 8 caracteres)</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+
+      <label for="confirm">Repite la contraseña</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" minlength="8" required>
+
+      <button id="submit" type="submit">Crear cuenta</button>
+      <div id="msg" class="msg" role="status"></div>
+    </form>
+    <p class="foot">¿Ya tienes cuenta? <a href="/">Inicia sesión</a></p>
+  </main>
+
+<script>
+const form = document.getElementById("form");
+const msg = document.getElementById("msg");
+const btn = document.getElementById("submit");
+
+function show(text, ok) {
+  msg.textContent = text;
+  msg.className = "msg " + (ok ? "ok" : "err");
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = form.name.value.trim();
+  const email = form.email.value.trim();
+  const password = form.password.value;
+
+  if (!name) return show("Escribe tu nombre", false);
+  if (!form.email.checkValidity() || !email) return show("Escribe un correo válido", false);
+  if (password.length < 8) return show("La contraseña debe tener al menos 8 caracteres", false);
+  if (password !== form.confirm.value) return show("Las contraseñas no coinciden", false);
+
+  btn.disabled = true;
+  btn.textContent = "Creando cuenta…";
+  try {
+    const res = await fetch("/api/auth/register", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, password }),
+    });
+    let data = null;
+    try { data = await res.json(); } catch (_) {}
+    if (!res.ok) {
+      const d = data && data.detail;
+      throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : `Error ${res.status}`);
+    }
+    show("Cuenta creada. Entrando…", true);
+    setTimeout(() => { window.location.href = "/#/playlists"; }, 800);
+  } catch (err) {
+    show(err.message, false);
+    btn.disabled = false;
+    btn.textContent = "Crear cuenta";
+  }
+});
+</script>
+</body>
+</html>

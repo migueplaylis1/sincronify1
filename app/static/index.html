@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Syncronify</title>
+  <style>
+    :root { --bg:#000; --panel:#1a1a1a; --panel2:#111; --green:#1db954; --text:#fff; --muted:#9a9a9a; --red:#e35d5d; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; min-height:100vh; }
+    #topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 24px; background:#111; border-bottom:1px solid #222; position:sticky; top:0; z-index:5; }
+    #topbar[hidden] { display:none; }
+    .brand { color:var(--green); font-weight:800; font-size:20px; }
+    .nav a { color:var(--text); text-decoration:none; margin-right:18px; opacity:.75; }
+    .nav a.active { color:var(--green); opacity:1; }
+    .user { display:flex; align-items:center; gap:14px; }
+    .gear { color:var(--text); text-decoration:none; font-size:20px; }
+    main { padding:24px; max-width:1500px; margin:0 auto; }
+    .titlebox { display:inline-block; margin:0 0 20px; padding:18px 28px; font-size:32px; background:linear-gradient(#3a3a3a,#111); border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,.6); }
+    h3 { color:var(--green); letter-spacing:.4px; margin:0 0 12px; font-size:17px; }
+    .card { background:var(--panel2); border:1px solid #242424; border-radius:12px; padding:16px; margin-bottom:16px; }
+    .page { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+    .col-left { flex:0 0 260px; }
+    .col-mid { flex:1 1 520px; min-width:0; }
+    .col-right, .col-right2 { flex:0 0 300px; }
+    .side-actions { flex:0 0 200px; }
+    .grow { flex:1 1 100%; }
+    .btn { display:block; width:100%; margin:8px 0; padding:10px 14px; border:0; border-radius:999px; background:var(--green); color:#000; font-weight:700; cursor:pointer; font-size:14px; }
+    .btn:disabled { background:#333; color:#777; cursor:not-allowed; }
+    .btn.ghost { background:#2a2a2a; color:#fff; }
+    .chips { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+    .chip { background:#1d1d1d; color:#ddd; border:1px solid #333; border-radius:8px; padding:9px; cursor:pointer; text-align:center; font-size:14px; }
+    .chip.on { background:var(--green); color:#000; border-color:var(--green); font-weight:700; }
+    .pl-row { display:flex; gap:12px; align-items:center; padding:10px; border-radius:10px; background:var(--panel); margin-bottom:8px; cursor:pointer; }
+    .pl-row[hidden] { display:none; }
+    .pl-row.sel { outline:2px solid var(--green); }
+    .pl-row strong { display:block; font-size:15px; }
+    .pl-row small, .muted { color:var(--muted); font-size:13px; }
+    .thumb { width:56px; height:56px; border-radius:6px; object-fit:cover; background:#222; flex:0 0 auto; }
+    .tbl { width:100%; border-collapse:collapse; }
+    .tbl th, .tbl td { padding:8px; border-bottom:1px solid #222; text-align:left; vertical-align:middle; font-size:14px; }
+    .track-cell { display:flex; align-items:center; gap:10px; }
+    .track-cell small { display:block; color:var(--muted); }
+    input, select { background:#0e0e0e; color:#fff; border:1px solid #333; border-radius:8px; padding:8px 10px; font-size:14px; }
+    input[type=search], input[type=email], input[type=password], input[type=text], input:not([type]) { width:100%; }
+    .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    .row input { flex:1; min-width:140px; }
+    textarea { width:100%; background:#0e0e0e; color:#fff; border:1px solid #333; border-radius:8px; padding:8px 10px; font-family:inherit; font-size:14px; resize:vertical; }
+    #linksBox[hidden] { display:none; }
+    .x { background:none; border:0; color:var(--red); cursor:pointer; font-size:16px; }
+    .err { color:var(--red); }
+    .red { color:var(--red); }
+    .hero { display:flex; gap:20px; align-items:center; }
+    .hero img { width:180px; height:180px; object-fit:cover; border-radius:10px; }
+    .hero h1 { margin:0 0 8px; }
+    .dest { border:1px solid #242424; border-radius:10px; padding:12px; margin-bottom:10px; }
+    .dest-head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+    .dest-head strong { flex:1; }
+    .dest select { width:100%; margin-top:6px; }
+    .login { max-width:380px; margin:80px auto; }
+    .login input { display:block; width:100%; margin:10px 0; }
+    .hidden { display:none !important; }
+    #toast { position:fixed; right:20px; bottom:20px; z-index:20; }
+    .toast { padding:12px 16px; border-radius:8px; margin-top:8px; background:#1f1f1f; border-left:4px solid var(--green); min-width:260px; }
+    .toast.err { border-color:var(--red); }
+    @media (max-width: 900px) { .col-left, .col-right, .col-right2, .side-actions { flex:1 1 100%; } }
+  </style>
+</head>
+<body>
+  <header id="topbar" hidden>
+    <div class="brand">Syncronify</div>
+    <nav class="nav">
+      <a href="#/playlists" data-nav="/playlists">Playlists</a>
+      <a href="#/tareas" data-nav="/tareas">Tareas</a>
+      <a href="#/logs" data-nav="/logs">Logs</a>
+    </nav>
+    <div class="user">
+      <a href="#/config" class="gear" title="Configuración">&#9881;</a>
+      <span id="userName"></span>
+      <button class="btn" id="logout" style="width:auto;margin:0">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+  <div id="toast"></div>
+
+<script>
+const GENRES = ["Afro","Bachata","Corridos","Cristianas","Cumbia","Latino","Mariachi","Merengue","Pop","Rap","Reggae","Reggaeton"];
+const TZ = "America/Caracas";
+const ACTIONS = { add: "Agregar", move: "Mover", remove: "Quitar" };
+const STATUS = { pending: "Pendiente", running: "Ejecutando", done: "Ejecutada", error: "Error" };
+
+const state = {
+  user: null, genre: null, search: "", selectedPlaylist: null,
+  batch: [], catResults: [], catQuery: "",
+  destinations: [], destGenre: null,
+  posPlaylist: null, moves: [],
+  taskStatus: "pending", logMonth: null, logLevel: "",
+};
+
+const $ = (sel, el = document) => el.querySelector(sel);
+const on = (sel, evt, fn) => document.querySelectorAll(sel).forEach((el) => el.addEventListener(evt, fn));
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const img = (url, cls = "thumb") => (url ? `<img class="${cls}" src="${esc(url)}" alt="">` : `<div class="${cls}"></div>`);
+const todayISO = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+const monthNow = () => todayISO().slice(0, 7);
+const fmtDate = (v) => (v ? new Date(v).toLocaleString("es-VE", { timeZone: TZ }) : "—");
+const fmtDay = (v) => { if (!v) return "—"; const [y, m, d] = String(v).slice(0, 10).split("-"); return `${d}/${m}/${y}`; };
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+function toast(msg, ok = true) {
+  const el = document.createElement("div");
+  el.className = "toast" + (ok ? "" : " err");
+  el.textContent = msg;
+  $("#toast").appendChild(el);
+  setTimeout(() => el.remove(), 4500);
+}
+
+async function api(path, { method = "GET", body } = {}) {
+  const opts = { method, credentials: "same-origin", headers: {} };
+  if (body !== undefined) {
+    opts.headers["Content-Type"] = "application/json";
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, opts);
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    showLogin();
+    throw new Error("Tu sesión expiró. Inicia sesión de nuevo.");
+  }
+  if (res.status === 204) return null;
+  let data = null;
+  try { data = await res.json(); } catch (_) { /* respuesta vacía */ }
+  if (!res.ok) {
+    const d = data && data.detail;
+    throw new Error(typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : `Error ${res.status}`);
+  }
+  return data;
+}
+
+function posLabel(t) {
+  if (t.action === "move") return `${t.from_position + 1} → ${t.position + 1}`;
+  if (t.action === "add") return t.position === null ? "Último" : `Posición ${t.position + 1}`;
+  return "—";
+}
+
+// ---------- Sesión ----------
+
+async function showLogin() {
+  state.user = null;
+  $("#topbar").hidden = true;
+  $("#app").innerHTML = `
+    <section class="card login">
+      <h1 class="titlebox">Syncronify</h1>
+      <form id="loginForm">
+        <input name="email" type="email" placeholder="Correo" required>
+        <input name="password" type="password" placeholder="Contraseña" required>
+        <button class="btn" type="submit">Entrar</button>
+      </form>
+      <p class="muted" style="text-align:center;margin-top:12px">¿No tienes cuenta? <a href="/registro" style="color:var(--green)">Regístrate</a></p>
+    </section>`;
+  $("#loginForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    try {
+      state.user = await api("/api/auth/login", { method: "POST", body: { email: f.get("email"), password: f.get("password") } });
+      $("#userName").textContent = state.user.name;
+      $("#topbar").hidden = false;
+      history.replaceState(null, "", "#/playlists");
+      await route();
+    } catch (err) {
+      toast(err.message, false);
+    }
+  });
+}
+
+// ---------- Rutas ----------
+
+const ROUTES = [
+  [/^\/playlists$/, viewPlaylists],
+  [/^\/playlist\/(\d+)$/, viewPlaylist],
+  [/^\/add$/, viewAdd],
+  [/^\/destinos$/, viewDestinos],
+  [/^\/posicion$/, viewPosition],
+  [/^\/importar$/, viewImport],
+  [/^\/tareas$/, viewTasks],
+  [/^\/logs$/, viewLogs],
+  [/^\/config$/, viewConfig],
+];
+
+function setActiveNav(path) {
+  const section = path.startsWith("/playlist") || ["/add", "/destinos", "/posicion", "/importar"].includes(path) ? "/playlists" : path;
+  document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === section));
+}
+
+async function route() {
+  if (!state.user) return;
+  const path = location.hash.replace(/^#/, "") || "/playlists";
+  setActiveNav(path);
+  for (const [re, fn] of ROUTES) {
+    const m = path.match(re);
+    if (m) {
+      try { await fn(...m.slice(1)); } catch (e) { toast(e.message, false); }
+      return;
+    }
+  }
+  location.hash = "#/playlists";
+}
+
+// ---------- Playlists ----------
+
+async function viewPlaylists() {
+  const params = new URLSearchParams();
+  if (state.genre && state.genre !== "Búsqueda") params.set("genre", state.genre);
+  const list = await api("/api/playlists" + (params.toString() ? "?" + params : ""));
+  const sel = list.find((p) => p.id === state.selectedPlaylist);
+  const chip = (label, value, active) => `<button class="chip ${active ? "on" : ""}" data-filter="${value}">${label}</button>`;
+
+  $("#app").innerHTML = `
+  <div class="page">
+    <aside class="col-left">
+      <h1 class="titlebox">Lista de Playlists</h1>
+      <div class="card">
+        <h3>Filtrar por género</h3>
+        <div class="chips">
+          ${chip("Todos", "", !state.genre)}
+          ${chip("Búsqueda", "Búsqueda", state.genre === "Búsqueda")}
+        </div>
+        ${state.genre === "Búsqueda" ? `<input type="search" id="plSearch" placeholder="Nombre de playlist..." value="${esc(state.search)}" style="margin-bottom:10px">` : ""}
+        <div class="chips">${GENRES.map((g) => chip(g, g, state.genre === g)).join("")}</div>
+      </div>
+    </aside>
+
+    <section class="col-mid" id="plList">
+      ${list.map((p) => `
+        <div class="pl-row ${p.id === state.selectedPlaylist ? "sel" : ""}" data-pl="${p.id}" data-name="${esc(p.name.toLowerCase())}">
+          ${img(p.image_url)}
+          <div style="min-width:0"><strong>${esc(p.name)}</strong><small>${p.total_tracks} canciones · ${esc(p.owner_name)}</small></div>
+        </div>`).join("") || `<p class="muted">No hay playlists en esta categoría. Impórtalas desde Spotify.</p>`}
+    </section>
+
+    <aside class="col-right">
+      <div class="card">
+        <h3>Tareas múltiples</h3>
+        <button class="btn" data-go="/add">Agregar múltiple</button>
+        <button class="btn" data-go="/posicion">Posicionar múltiple</button>
+      </div>
+      <div class="card">
+        <button class="btn ghost" id="btnEdit" ${sel ? "" : "disabled"}>Editar</button>
+        <button class="btn ghost" id="btnDelete" ${sel ? "" : "disabled"}>Quitar del catálogo</button>
+      </div>
+      <div class="card">
+        <button class="btn" id="btnSyncAll">Sincronizar con Spotify</button>
+        <button class="btn" data-go="/importar">Importar playlists desde Spotify</button>
+        <button class="btn" data-go="/tareas">Ver tareas</button>
+        <button class="btn" data-go="/logs">Ver logs</button>
+      </div>
+    </aside>
+  </div>`;
+
+  on("[data-filter]", "click", (e) => { state.genre = e.currentTarget.dataset.filter || null; viewPlaylists(); });
+  on("#plSearch", "input", (e) => {
+    state.search = e.target.value;
+    const term = state.search.toLowerCase();
+    document.querySelectorAll("#plList .pl-row").forEach((row) => { row.hidden = !row.dataset.name.includes(term); });
+  });
+  on("[data-pl]", "click", (e) => { state.selectedPlaylist = Number(e.currentTarget.dataset.pl); viewPlaylists(); });
+  on("[data-pl]", "dblclick", (e) => { location.hash = `#/playlist/${e.currentTarget.dataset.pl}`; });
+  on("#btnEdit", "click", () => { location.hash = `#/playlist/${state.selectedPlaylist}`; });
+  on("#btnDelete", "click", async () => {
+    if (!sel || !confirm(`¿Quitar "${sel.name}" del catálogo local? No se borra nada en Spotify.`)) return;
+    try {
+      await api(`/api/playlists/${sel.id}`, { method: "DELETE" });
+      state.selectedPlaylist = null;
+      toast("Playlist quitada del catálogo");
+      viewPlaylists();
+    } catch (e) { toast(e.message, false); }
+  });
+  on("#btnSyncAll", "click", async () => {
+    try {
+      const r = await api("/api/playlists/sync-all", { method: "POST" });
+      toast(`Sincronizadas: ${r.sincronizadas}${r.errores.length ? `, con error: ${r.errores.length}` : ""}`, !r.errores.length);
+      viewPlaylists();
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+async function viewPlaylist(id) {
+  const p = await api(`/api/playlists/${id}`);
+  const pending = await api(`/api/tasks?playlist_id=${id}&status=pending`);
+  state.selectedPlaylist = p.id;
+
+  $("#app").innerHTML = `
+  <div class="page">
+    <div class="card hero grow">
+      ${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : ""}
+      <div>
+        <h1>${esc(p.name)}</h1>
+        <p class="muted">${esc(p.description)}</p>
+        <p class="muted">${esc(p.owner_name)} · ${p.tracks.length} canciones</p>
+      </div>
+    </div>
+
+    <aside class="col-right">
+      <div class="card">
+        <h3>Géneros</h3>
+        <div class="chips">${GENRES.map((g) => `<button class="chip ${p.genres.includes(g) ? "on" : ""}" data-g="${g}">${g}</button>`).join("")}</div>
+        <button class="btn" id="saveGenres">Guardar géneros</button>
+      </div>
+      <div class="card">
+        <h3>Tareas pendientes</h3>
+        ${pending.map((t) => `<div class="muted" style="margin-bottom:6px">${ACTIONS[t.action]} · ${esc(t.track.name)} · ${posLabel(t)} · ${fmtDay(t.scheduled_for)}</div>`).join("") || `<p class="muted">No hay tareas pendientes.</p>`}
+      </div>
+      <div class="card">
+        <button class="btn" data-go="/add">Agregar canción</button>
+        <button class="btn" id="syncOne">Actualizar con Spotify</button>
+        <button class="btn ghost" data-go="/playlists">Atrás</button>
+      </div>
+    </aside>
+
+    <section class="col-mid">
+      <div class="card">
+        <table class="tbl">
+          <thead><tr><th>#</th><th>Título</th><th>Álbum</th></tr></thead>
+          <tbody>
+            ${p.tracks.map((pt) => `
+              <tr>
+                <td>${pt.position + 1}</td>
+                <td><div class="track-cell">${img(pt.track.album_image_url)}<span>${esc(pt.track.name)}<small>${esc(pt.track.artist)}</small></span></div></td>
+                <td>${esc(pt.track.album)}</td>
+              </tr>`).join("") || `<tr><td colspan="3" class="muted">Playlist vacía o sin sincronizar.</td></tr>`}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>`;
+
+  on("[data-g]", "click", (e) => e.currentTarget.classList.toggle("on"));
+  on("#saveGenres", "click", async () => {
+    const genres = [...document.querySelectorAll("[data-g].on")].map((b) => b.dataset.g);
+    try {
+      await api(`/api/playlists/${id}/genres`, { method: "PATCH", body: { genres } });
+      toast("Géneros guardados");
+    } catch (e) { toast(e.message, false); }
+  });
+  on("#syncOne", "click", async () => {
+    try {
+      const r = await api(`/api/playlists/${id}/sync`, { method: "POST" });
+      toast(`Playlist sincronizada: ${r.canciones} canciones`);
+      viewPlaylist(id);
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+// ---------- Agregar múltiple ----------
+
+function addToBatch(track) {
+  if (state.batch.some((b) => b.track.id === track.id)) return toast("Esa canción ya está en el lote", false);
+  state.batch.push({ track, scheduled_for: todayISO(), days_projection: null });
+  renderBatch();
+}
+
+function renderBatch() {
+  const box = $("#batchBox");
+  if (!box) return;
+  box.innerHTML = `
+    <h3>Canciones a procesar (${state.batch.length})</h3>
+    <table class="tbl">
+      <thead><tr><th>Canción / artista</th><th>Fecha de ejecución</th><th></th></tr></thead>
+      <tbody>
+        ${state.batch.map((it, i) => `
+          <tr>
+            <td><div class="track-cell">${img(it.track.album_image_url)}<span>${esc(it.track.name)}<small>${esc(it.track.artist)}</small></span></div></td>
+            <td><input type="date" data-date="${i}" value="${esc(it.scheduled_for)}"></td>
+            <td><button class="x" data-rm="${i}" title="Quitar">✕</button></td>
+          </tr>`).join("") || `<tr><td colspan="3" class="muted">Sin canciones. Busca en el catálogo o pega un enlace de Spotify.</td></tr>`}
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:12px">La posición se elige por playlist de destino, en el siguiente paso.</p>`;
+  $("#toDest").disabled = !state.batch.length;
+}
+
+async function viewAdd() {
+  $("#app").innerHTML = `
+  <div class="page">
+    <section class="col-mid">
+      <h1 class="titlebox">Agregar Múltiple</h1>
+      <div class="card" id="batchBox"></div>
+    </section>
+    <aside class="col-right2">
+      <div class="card">
+        <h3>Buscar en catálogo local</h3>
+        <input type="search" id="catSearch" placeholder="Título o artista..." value="${esc(state.catQuery)}">
+        <div id="catResults" style="margin-top:10px"></div>
+      </div>
+      <div class="card">
+        <h3>Agregar por URL de Spotify</h3>
+        <div class="row">
+          <input id="urlInput" placeholder="URL o ID de la canción...">
+          <button class="btn" id="urlAdd" style="width:auto;margin:0">+</button>
+        </div>
+      </div>
+      <div class="card">
+        <button class="btn" id="toggleLinks">Agregar desde links</button>
+        <div id="linksBox" hidden>
+          <p class="muted">Pega enlaces de canciones o playlists de Spotify, uno por línea. Las canciones de cada playlist se agregan al lote.</p>
+          <textarea id="linksText" rows="6" placeholder="https://open.spotify.com/track/...&#10;https://open.spotify.com/playlist/..."></textarea>
+          <button class="btn" id="linksAdd">Procesar y agregar al lote</button>
+          <div id="linksReport" style="margin-top:10px"></div>
+        </div>
+      </div>
+    </aside>
+    <div class="side-actions">
+      <button class="btn" id="toDest" data-go="/destinos" disabled>Playlists de destino</button>
+      <button class="btn ghost" data-go="/playlists">Atrás</button>
+    </div>
+  </div>`;
+
+  renderBatch();
+
+  $("#batchBox").addEventListener("click", (e) => {
+    const rm = e.target.closest("[data-rm]");
+    if (rm) { state.batch.splice(Number(rm.dataset.rm), 1); renderBatch(); }
+  });
+  $("#batchBox").addEventListener("change", (e) => {
+    if (e.target.dataset.date !== undefined) state.batch[Number(e.target.dataset.date)].scheduled_for = e.target.value;
+  });
+
+  $("#catResults").addEventListener("click", (e) => {
+    const row = e.target.closest("[data-add]");
+    if (row) addToBatch(state.catResults.find((t) => t.id === Number(row.dataset.add)));
+  });
+  on("#catSearch", "input", debounce(async (e) => {
+    state.catQuery = e.target.value;
+    try {
+      state.catResults = await api(`/api/tracks?q=${encodeURIComponent(state.catQuery)}`);
+      $("#catResults").innerHTML = state.catResults.map((t) => `
+        <div class="pl-row" data-add="${t.id}">
+          ${img(t.album_image_url)}
+          <div style="min-width:0"><strong>${esc(t.name)}</strong><small>${esc(t.artist)}</small></div>
+        </div>`).join("") || `<p class="muted">Sin resultados.</p>`;
+    } catch (err) { toast(err.message, false); }
+  }, 300));
+
+  on("#urlAdd", "click", async () => {
+    const url = $("#urlInput").value.trim();
+    if (!url) return;
+    try {
+      const track = await api("/api/tracks/from-url", { method: "POST", body: { url } });
+      $("#urlInput").value = "";
+      addToBatch(track);
+    } catch (e) { toast(e.message, false); }
+  });
+
+  on("#toggleLinks", "click", () => { $("#linksBox").hidden = !$("#linksBox").hidden; });
+  on("#linksAdd", "click", async () => {
+    const text = $("#linksText").value.trim();
+    if (!text) return toast("Pega al menos un enlace", false);
+    const btn = $("#linksAdd");
+    btn.disabled = true;
+    btn.textContent = "Procesando…";
+    try {
+      const r = await api("/api/tracks/from-links", { method: "POST", body: { text } });
+      let added = 0;
+      let already = 0;
+      for (const t of r.tracks) {
+        if (state.batch.some((b) => b.track.id === t.id)) already++;
+        else { state.batch.push({ track: t, scheduled_for: todayISO(), days_projection: null }); added++; }
+      }
+      renderBatch();
+      $("#linksReport").innerHTML =
+        r.report.map((x) => x.ok
+          ? `<p class="muted">✔ ${esc(x.name)} (${x.kind === "playlist" ? "playlist" : "canción"}): ${x.count} encontradas</p>`
+          : `<p class="err">✕ ${esc(x.link)}: ${esc(x.error)}</p>`).join("") +
+        `<p class="muted">Agregadas al lote: ${added}. Ya estaban: ${already}.</p>`;
+      toast(`${added} canciones agregadas al lote`, added > 0);
+    } catch (e) {
+      toast(e.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Procesar y agregar al lote";
+    }
+  });
+}
+
+// ---------- Destino (con posición) ----------
+
+function positionOptions(d) {
+  const tracks = d.tracks || [];
+  let html = `<option value="last" ${d.position === null ? "selected" : ""}>Último (al final)</option>`;
+  tracks.forEach((pt, i) => {
+    html += `<option value="${i}" ${d.position === i ? "selected" : ""}>Posición ${i + 1}: antes de "${esc(pt.track.name)}"</option>`;
+  });
+  return html;
+}
+
+async function viewDestinos() {
+  if (!state.batch.length) {
+    toast("Primero agrega canciones al lote", false);
+    location.hash = "#/add";
+    return;
+  }
+  for (const d of state.destinations) {
+    if (!d.tracks) {
+      const det = await api(`/api/playlists/${d.playlist.id}`);
+      d.tracks = det.tracks;
+    }
+  }
+  const params = state.destGenre ? `?genre=${encodeURIComponent(state.destGenre)}` : "";
+  const catalog = await api(`/api/playlists${params}`);
+  const chip = (label, value, active) => `<button class="chip ${active ? "on" : ""}" data-dgenre="${value}">${label}</button>`;
+
+  $("#app").innerHTML = `
+  <div class="page">
+    <section class="col-mid">
+      <h1 class="titlebox">Agregar Múltiple: Destino</h1>
+      <div class="card">
+        <h3>Playlists destino seleccionadas (${state.destinations.length})</h3>
+        ${state.destinations.map((d, i) => `
+          <div class="dest">
+            <div class="dest-head">
+              ${img(d.playlist.image_url)}
+              <strong>${esc(d.playlist.name)}</strong>
+              <span class="muted">${d.playlist.total_tracks} canciones</span>
+              <button class="x" data-undest="${i}" title="Quitar">✕</button>
+            </div>
+            <label class="muted">Posición de inicio para las ${state.batch.length} canciones
+              <select data-pos="${i}">${positionOptions(d)}</select>
+            </label>
+          </div>`).join("") || `<p class="muted">Selecciona una o más playlists del catálogo.</p>`}
+        <p class="muted">Si eliges una posición, las canciones del lote se insertan consecutivas desde ahí.</p>
+      </div>
+    </section>
+
+    <aside class="col-right2">
+      <div class="card">
+        <h3>Filtrar por género</h3>
+        <div class="chips">
+          ${chip("Todos", "", !state.destGenre)}
+          ${GENRES.map((g) => chip(g, g, state.destGenre === g)).join("")}
+        </div>
+      </div>
+      <div class="card">
+        <h3>Catálogo de playlists</h3>
+        ${catalog.map((p) => `
+          <div class="pl-row" data-add-dest="${p.id}">
+            ${img(p.image_url)}
+            <div style="min-width:0"><strong>${esc(p.name)}</strong><small>${p.total_tracks} canciones · ${esc(p.owner_name)}</small></div>
+          </div>`).join("") || `<p class="muted">No hay playlists en esta categoría.</p>`}
+      </div>
+    </aside>
+
+    <div class="side-actions">
+      <button class="btn" id="createTasks">Crear tareas</button>
+      <button class="btn ghost" data-go="/add">Atrás</button>
+    </div>
+  </div>`;
+
+  on("[data-dgenre]", "click", (e) => { state.destGenre = e.currentTarget.dataset.dgenre || null; viewDestinos(); });
+  on("[data-add-dest]", "click", async (e) => {
+    const id = Number(e.currentTarget.dataset.addDest);
+    if (state.destinations.some((d) => d.playlist.id === id)) return toast("Esa playlist ya está seleccionada", false);
+    try {
+      const det = await api(`/api/playlists/${id}`);
+      state.destinations.push({
+        playlist: { id: det.id, name: det.name, image_url: det.image_url, total_tracks: det.total_tracks },
+        position: null,
+        tracks: det.tracks,
+      });
+      viewDestinos();
+    } catch (err) { toast(err.message, false); }
+  });
+  on("[data-undest]", "click", (e) => { state.destinations.splice(Number(e.currentTarget.dataset.undest), 1); viewDestinos(); });
+  on("[data-pos]", "change", (e) => {
+    const d = state.destinations[Number(e.target.dataset.pos)];
+    d.position = e.target.value === "last" ? null : Number(e.target.value);
+  });
+  on("#createTasks", "click", async () => {
+    if (!state.destinations.length) return toast("Selecciona al menos una playlist de destino", false);
+    const body = {
+      items: state.batch.map((b) => ({ track_id: b.track.id, scheduled_for: b.scheduled_for, days_projection: b.days_projection })),
+      destinations: state.destinations.map((d) => ({ playlist_id: d.playlist.id, position: d.position })),
+    };
+    try {
+      const r = await api("/api/tasks/batch", { method: "POST", body });
+      toast(`Tareas creadas: ${r.creadas}`);
+      state.batch = [];
+      state.destinations = [];
+      location.hash = "#/tareas";
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+// ---------- Posicionar múltiple ----------
+
+async function viewPosition() {
+  const playlists = await api("/api/playlists");
+  if (!playlists.length) {
+    $("#app").innerHTML = `<p class="muted">Importa playlists primero.</p>`;
+    return;
+  }
+  if (!playlists.some((p) => p.id === state.posPlaylist)) state.posPlaylist = playlists[0].id;
+  const det = await api(`/api/playlists/${state.posPlaylist}`);
+
+  $("#app").innerHTML = `
+  <div class="page">
+    <section class="col-mid">
+      <h1 class="titlebox">Posicionar Múltiple</h1>
+      <div class="card">
+        <h3>Canciones a reposicionar (${state.moves.length})</h3>
+        <table class="tbl">
+          <thead><tr><th>Canción</th><th>Playlist</th><th>Posición (actual → nueva)</th><th>Fecha</th><th></th></tr></thead>
+          <tbody>
+            ${state.moves.map((m, i) => `
+              <tr>
+                <td>${esc(m.track_name)}</td>
+                <td>${esc(m.playlist_name)}</td>
+                <td>${m.from + 1} → ${m.position + 1}</td>
+                <td><input type="date" data-mdate="${i}" value="${esc(m.scheduled_for)}"></td>
+                <td><button class="x" data-mrm="${i}" title="Quitar">✕</button></td>
+              </tr>`).join("") || `<tr><td colspan="5" class="muted">Ninguna todavía. Elige una playlist y mueve canciones.</td></tr>`}
+          </tbody>
+        </table>
+        <button class="btn" id="createMoves" style="width:auto;padding:10px 24px" ${state.moves.length ? "" : "disabled"}>Crear tareas</button>
+      </div>
+    </section>
+
+    <aside class="col-right2">
+      <div class="card">
+        <h3>Playlist</h3>
+        <select id="posPl" style="width:100%">
+          ${playlists.map((p) => `<option value="${p.id}" ${p.id === state.posPlaylist ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="card">
+        <h3>Canciones en la playlist</h3>
+        ${det.tracks.map((pt) => `
+          <div class="pl-row" style="cursor:default">
+            <span class="muted" style="width:28px">${pt.position + 1}</span>
+            ${img(pt.track.album_image_url)}
+            <div style="min-width:0;flex:1"><strong>${esc(pt.track.name)}</strong></div>
+            <input type="number" min="1" max="${det.tracks.length}" value="${pt.position + 1}" style="width:70px">
+            <button class="btn" style="width:auto;margin:0" data-mv="${pt.track.id}" data-from="${pt.position}">Mover</button>
+          </div>`).join("") || `<p class="muted">Playlist vacía o sin sincronizar.</p>`}
+      </div>
+    </aside>
+
+    <div class="side-actions"><button class="btn ghost" data-go="/playlists">Atrás</button></div>
+  </div>`;
+
+  on("#posPl", "change", (e) => { state.posPlaylist = Number(e.target.value); viewPosition(); });
+  on("[data-mv]", "click", (e) => {
+    const btn = e.currentTarget;
+    const from = Number(btn.dataset.from);
+    const target = Number(btn.parentElement.querySelector("input").value) - 1;
+    if (!(target >= 0 && target < det.tracks.length)) return toast("Posición fuera de rango", false);
+    state.moves.push({
+      track_id: Number(btn.dataset.mv),
+      playlist_id: det.id,
+      playlist_name: det.name,
+      track_name: det.tracks[from].track.name,
+      from,
+      position: target,
+      scheduled_for: todayISO(),
+    });
+    viewPosition();
+  });
+  on("[data-mrm]", "click", (e) => { state.moves.splice(Number(e.currentTarget.dataset.mrm), 1); viewPosition(); });
+  on("[data-mdate]", "change", (e) => { state.moves[Number(e.target.dataset.mdate)].scheduled_for = e.target.value; });
+  on("#createMoves", "click", async () => {
+    const body = {
+      items: state.moves.map((m) => ({ track_id: m.track_id, playlist_id: m.playlist_id, position: m.position, scheduled_for: m.scheduled_for })),
+    };
+    try {
+      const r = await api("/api/tasks/reposition", { method: "POST", body });
+      toast(`Tareas creadas: ${r.creadas}`);
+      state.moves = [];
+      location.hash = "#/tareas";
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+// ---------- Importar ----------
+
+async function viewImport() {
+  $("#app").innerHTML = `
+    <h1 class="titlebox">Importar Playlists</h1>
+    <div class="card" id="impBox"><p class="muted">Cargando playlists desde Spotify…</p></div>
+    <button class="btn ghost" data-go="/playlists" style="width:auto">Atrás</button>`;
+
+  let list;
+  try {
+    list = await api("/api/spotify/playlists");
+  } catch (e) {
+    $("#impBox").innerHTML = `<p class="err">${esc(e.message)}</p><button class="btn" data-go="/config" style="width:auto">Ir a configuración</button>`;
+    return;
+  }
+  $("#impBox").innerHTML = `
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn" id="impSel" style="width:auto;margin:0">Importar seleccionadas</button>
+      <button class="btn ghost" id="impAll" style="width:auto;margin:0">Importar todas</button>
+    </div>
+    ${list.map((p) => `
+      <label class="pl-row">
+        <input type="checkbox" value="${esc(p.spotify_id)}">
+        ${img(p.image_url)}
+        <div style="min-width:0"><strong>${esc(p.name)}</strong><small>${p.total_tracks} canciones · ${esc(p.owner)}</small></div>
+      </label>`).join("") || `<p class="muted">Tu cuenta no tiene playlists.</p>`}`;
+
+  const run = async (ids) => {
+    try {
+      const r = await api("/api/playlists/import", { method: "POST", body: { spotify_ids: ids } });
+      toast(`Playlists importadas: ${r.importadas}`);
+      location.hash = "#/playlists";
+    } catch (e) { toast(e.message, false); }
+  };
+  on("#impSel", "click", () => {
+    const ids = [...document.querySelectorAll("#impBox input:checked")].map((i) => i.value);
+    if (!ids.length) return toast("Selecciona al menos una playlist", false);
+    run(ids);
+  });
+  on("#impAll", "click", () => run(null));
+}
+
+// ---------- Tareas ----------
+
+async function viewTasks() {
+  const q = state.taskStatus ? `?status=${state.taskStatus}` : "";
+  const tasks = await api(`/api/tasks${q}`);
+  const options = [["pending", "Pendientes"], ["running", "Ejecutando"], ["done", "Ejecutadas"], ["error", "Con error"], ["", "Todas"]];
+
+  $("#app").innerHTML = `
+  <h1 class="titlebox">Sincronizar Playlist</h1>
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <select id="taskStatus">${options.map(([v, l]) => `<option value="${v}" ${state.taskStatus === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <button class="btn" id="runNow" style="width:auto;margin:0">Sincronizar ahora</button>
+    </div>
+    <table class="tbl">
+      <thead><tr><th>Acción</th><th>Canción</th><th>Playlist</th><th>Posición</th><th>Fecha</th><th>Estado</th><th>Intentos</th><th>Error</th><th></th></tr></thead>
+      <tbody>
+        ${tasks.map((t) => `
+          <tr>
+            <td>${ACTIONS[t.action] || t.action}</td>
+            <td><div class="track-cell">${img(t.track.album_image_url)}<span>${esc(t.track.name)}<small>${esc(t.track.artist)}</small></span></div></td>
+            <td>${esc(t.playlist.name)}</td>
+            <td>${posLabel(t)}</td>
+            <td>${fmtDay(t.scheduled_for)}</td>
+            <td>${STATUS[t.status] || t.status}</td>
+            <td>${t.attempts}</td>
+            <td class="err">${esc(t.last_error || "")}</td>
+            <td>${["pending", "error"].includes(t.status) ? `<button class="x" data-deltask="${t.id}" title="Eliminar">✕</button>` : ""}</td>
+          </tr>`).join("") || `<tr><td colspan="9" class="muted">No hay tareas con ese estado.</td></tr>`}
+      </tbody>
+    </table>
+  </div>
+  <button class="btn ghost" data-go="/playlists" style="width:auto">Atrás</button>`;
+
+  on("#taskStatus", "change", (e) => { state.taskStatus = e.target.value; viewTasks(); });
+  on("#runNow", "click", async () => {
+    try {
+      const r = await api("/api/tasks/run-now", { method: "POST" });
+      toast(`Procesadas: ${r.procesadas} · ok: ${r.ok} · error: ${r.error} · reintentar: ${r.reintentar}`, !r.error);
+      viewTasks();
+    } catch (e) { toast(e.message, false); }
+  });
+  on("[data-deltask]", "click", async (e) => {
+    try {
+      await api(`/api/tasks/${e.currentTarget.dataset.deltask}`, { method: "DELETE" });
+      viewTasks();
+    } catch (err) { toast(err.message, false); }
+  });
+}
+
+// ---------- Logs ----------
+
+async function viewLogs() {
+  const month = state.logMonth || monthNow();
+  const rows = await api(`/api/logs?month=${month}${state.logLevel ? "&level=" + state.logLevel : ""}`);
+  const levels = [["", "Todos"], ["INFO", "INFO"], ["WARNING", "WARNING"], ["ERROR", "ERROR"]];
+
+  $("#app").innerHTML = `
+  <h1 class="titlebox">Panel de Logs</h1>
+  <div class="card row">
+    <input type="month" id="logMonth" value="${month}" style="flex:0 0 auto">
+    <select id="logLevel">${levels.map(([v, l]) => `<option value="${v}" ${state.logLevel === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+  </div>
+  <div class="card">
+    <table class="tbl">
+      <thead><tr><th>Nivel</th><th>Usuario</th><th>Fecha</th><th>Módulo</th><th>Mensaje</th></tr></thead>
+      <tbody>
+        ${rows.map((r) => `
+          <tr>
+            <td class="${r.level === "ERROR" ? "red" : ""}">${esc(r.level)}</td>
+            <td>${esc(r.usuario)}</td>
+            <td>${fmtDate(r.created_at)}</td>
+            <td>${esc(r.module)}</td>
+            <td>${esc(r.message)}</td>
+          </tr>`).join("") || `<tr><td colspan="5" class="muted">Sin registros.</td></tr>`}
+      </tbody>
+    </table>
+  </div>`;
+
+  on("#logMonth", "change", (e) => { state.logMonth = e.target.value; viewLogs(); });
+  on("#logLevel", "change", (e) => { state.logLevel = e.target.value; viewLogs(); });
+}
+
+// ---------- Configuración ----------
+
+async function viewConfig() {
+  const cfg = await api("/api/config");
+  const isAdmin = state.user.role === "admin";
+  const users = isAdmin ? await api("/api/users") : [];
+
+  $("#app").innerHTML = `
+  <h1 class="titlebox">Configuración del Sistema</h1>
+  <div class="page">
+    <section class="col-mid">
+      <div class="card">
+        <h3>Cuenta de Spotify</h3>
+        <p class="muted">${cfg.spotify_connected ? "Cuenta vinculada." : "No hay cuenta vinculada."}</p>
+        <button class="btn" id="linkSpotify" style="width:auto">${cfg.spotify_connected ? "Volver a vincular" : "Vincular Spotify"}</button>
+        <p class="muted" style="margin-top:10px">URL de redirección que debes registrar en el dashboard de Spotify:<br>
+          <code id="redirectUri" style="color:#fff;word-break:break-all">${esc(cfg.spotify_redirect_uri || "")}</code></p>
+      </div>
+
+      ${isAdmin ? `
+      <div class="card">
+        <h3>Gestión de usuarios</h3>
+        <table class="tbl">
+          <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Activo</th></tr></thead>
+          <tbody>
+            ${users.map((u) => `
+              <tr>
+                <td>${esc(u.name)}</td>
+                <td>${esc(u.email)}</td>
+                <td>${esc(u.role)}</td>
+                <td><input type="checkbox" data-active="${u.id}" ${u.is_active ? "checked" : ""}></td>
+              </tr>`).join("")}
+          </tbody>
+        </table>
+        <h3 style="margin-top:16px">Nuevo usuario</h3>
+        <div class="row">
+          <input id="nuName" placeholder="Nombre">
+          <input id="nuEmail" placeholder="Correo">
+          <input id="nuPass" type="password" placeholder="Contraseña (mín. 8)">
+          <select id="nuRole"><option value="user">Usuario</option><option value="admin">Administrador</option></select>
+          <button class="btn" id="nuSave" style="width:auto;margin:0">Crear</button>
+        </div>
+      </div>` : ""}
+    </section>
+
+    <aside class="col-right2">
+      <div class="card">
+        <h3>Tareas programadas</h3>
+        <p class="muted">Próxima ejecución (estimada): ${fmtDate(cfg.next_run_at)}</p>
+        <label class="muted">Intervalo de sincronización (horas)<br>
+          <input type="number" id="interval" min="1" max="168" value="${cfg.sync_interval_hours}" ${isAdmin ? "" : "disabled"} style="width:100px;margin-top:6px">
+        </label>
+        ${isAdmin ? `<button class="btn" id="saveInterval" style="margin-top:10px">Actualizar</button>` : ""}
+      </div>
+      <button class="btn ghost" data-go="/playlists">Atrás</button>
+    </aside>
+  </div>`;
+
+  on("#linkSpotify", "click", () => { window.location.href = "/api/spotify/login"; });
+  on("[data-active]", "change", async (e) => {
+    try {
+      await api(`/api/users/${e.target.dataset.active}`, { method: "PATCH", body: { is_active: e.target.checked } });
+      toast("Usuario actualizado");
+    } catch (err) { toast(err.message, false); viewConfig(); }
+  });
+  on("#nuSave", "click", async () => {
+    try {
+      await api("/api/users", {
+        method: "POST",
+        body: { name: $("#nuName").value, email: $("#nuEmail").value, password: $("#nuPass").value, role: $("#nuRole").value },
+      });
+      toast("Usuario creado");
+      viewConfig();
+    } catch (e) { toast(e.message, false); }
+  });
+  on("#saveInterval", "click", async () => {
+    try {
+      await api("/api/config", { method: "PUT", body: { sync_interval_hours: Number($("#interval").value) } });
+      toast("Intervalo actualizado");
+      viewConfig();
+    } catch (e) { toast(e.message, false); }
+  });
+}
+
+// ---------- Arranque ----------
+
+async function boot() {
+  $("#logout").addEventListener("click", async () => {
+    await api("/api/auth/logout", { method: "POST" }).catch(() => {});
+    showLogin();
+  });
+  window.addEventListener("hashchange", route);
+
+  try {
+    state.user = await api("/api/auth/me");
+  } catch (_) {
+    showLogin();
+    return;
+  }
+  $("#userName").textContent = state.user.name;
+  $("#topbar").hidden = false;
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("spotify")) {
+    toast(params.get("spotify") === "ok" ? "Cuenta de Spotify vinculada" : "No se pudo vincular Spotify", params.get("spotify") === "ok");
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
+  if (!location.hash) history.replaceState(null, "", "#/playlists");
+  await route();
+}
+
+// Navegación por botones data-go (delegada, sirve en todas las pantallas).
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go && !go.disabled) location.hash = "#" + go.dataset.go;
+});
+
+boot();
+</script>
+</body>
+</html>
